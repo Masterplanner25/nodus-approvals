@@ -48,14 +48,10 @@ That `.venv`'s editable install was made at 0.1.0, so `pip show nodus-approvals`
   (CHANGELOG 0.2.0). Do the same for a new one.
 - **The no-match fallback is `REQUIRE`, and the method is `resolve()`.** 0.2.0 corrected
   docs that described an `evaluate()` that never existed, with a `DENY` fallback.
-- **The README still describes APIs the code does not have** (checked 2026-12-05):
-  `ApprovalGate(policy=policy)` raises `TypeError` because `store` is required;
-  `check()` returns `None` for `REQUIRE`/`PAIRING` (use `gate.last_request_id`), not a
-  result with `.pending`, and `ApprovalResult` has no `pending` field;
-  `InMemoryApprovalStore` has `pending()`, not `list_pending()` / `list_by_requester()`;
-  `PairingStore()` takes no arguments (`ttl_seconds` is on `issue()`) and `approve(code)`
-  takes no `approver_id`. Code against `nodus_approvals/`, and run an example before
-  documenting it.
+- **Code against `nodus_approvals/`, and run an example before documenting it.** Until
+  2026-12-05 the README and the 0.1.0 CHANGELOG entry described a `store`-less
+  `ApprovalGate`, a `.pending` result, `list_pending()` and a `PairingStore` with
+  constructor arguments, none of which ever existed.
 
 ## Version: one place
 
@@ -65,8 +61,8 @@ That `.venv`'s editable install was made at 0.1.0, so `pip show nodus-approvals`
 ## Release
 
 Published on PyPI (0.1.0, 0.2.0). 0.2.0 went: feature PR, then a `release/0.2.0` PR
-(#3), upload, then tag `v0.2.0` and its GitHub release. There is no `v0.1.0` tag,
-although `CHANGELOG.md` links to one.
+(#3), upload, then tag `v0.2.0` and its GitHub release. There is no `v0.1.0` tag;
+`CHANGELOG.md` links 0.1.0 to its PyPI page.
 
 1. `CHANGELOG.md` `[Unreleased]` → `[X.Y.Z] — date`; bump `pyproject.toml`, the README
    Status line and `llms.txt`.
@@ -83,8 +79,7 @@ although `CHANGELOG.md` links to one.
 
 ## Repo mechanics
 
-- **Default branch is `main`.** `origin/feat/require-for-effects` and
-  `origin/release/0.2.0` are merged leftovers; do not branch from them.
+- **Default branch is `main`**, the only branch on origin.
 - Branch, PR, the user merges. Commit with the
   `Co-Authored-By: Claude <model you are running> <noreply@anthropic.com>` trailer.
 - A commit or PR body with `fix`/`close`/`resolve` before `#N` closes issue N on merge,

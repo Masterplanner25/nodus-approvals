@@ -69,17 +69,21 @@ Initial release.
   matching rule. Falls back to REQUIRE when no pattern matches.
 
 - **ApprovalRequest** — pending action approval record. Fields: `id`, `action`,
-  `requester_id`, `context`, `created_at`, `status`.
+  `requester_id`, `context`, `created_at`, `expires_at`, `metadata`;
+  `ApprovalRequest.create(...)` fills in `id` and `created_at`.
 
 - **ApprovalResult** — decision record. Fields: `request_id`, `approved`,
-  `pending`, `approver_id`, `timestamp`, `reason`.
+  `approver_id`, `timestamp`, `reason`.
 
 - **ApprovalStore** (protocol) + **InMemoryApprovalStore** — thread-safe
-  dict-backed store. `save`, `get`, `list_pending`, `list_by_requester`.
+  dict-backed store. `save`, `get`, `resolve`, `get_result`, `pending`,
+  `expire_old`.
 
 - **ApprovalGate** — full request lifecycle.
+  `ApprovalGate(policy, store)`.
   `check(action, requester_id, context?)` — evaluates policy and returns an
-  `ApprovalResult` (immediately for AUTO/DENY; pending for REQUIRE).
+  `ApprovalResult` for AUTO/DENY; for REQUIRE/PAIRING it saves a pending
+  request and returns `None` (the id is `gate.last_request_id`).
   `approve(request_id, approver_id, reason?)` — records approval.
   `deny(request_id, approver_id, reason?)` — records denial.
   `poll(request_id)` — returns current `ApprovalResult | None`.
@@ -87,16 +91,22 @@ Initial release.
 - **`generate_code(length)`** — cryptographically random numeric code via
   `secrets`.
 
-- **PairingEntry** — one pending/approved pairing. Fields: `peer_id`, `code`,
-  `issued_at`, `expires_at`, `approved`, `approver_id`.
+- **PairingEntry** — one pending/approved pairing. Fields: `code`, `peer_id`,
+  `created_at`, `expires_at`, `approved`.
 
-- **PairingStore** — code exchange lifecycle. `issue(peer_id)` → code string.
-  `validate(code)` → `PairingEntry | None` (None if expired or not found).
-  `approve(code, approver_id)` → marks pairing as approved.
+- **PairingStore** — code exchange lifecycle. `issue(peer_id, ttl_seconds=300)`
+  → code string. `validate(code)` → `PairingEntry | None` (None if expired or
+  not found). `approve(code)` → `bool`, marks pairing as approved.
+  `is_approved(peer_id)`, `expire_old()`.
+
+  *(This entry was corrected on 2026-12-05 against the 0.1.0 code, which the
+  current modules still match: it had listed an `ApprovalResult.pending` field,
+  `list_pending` / `list_by_requester`, a pending result from `check()`, and
+  `approver_id` / `issued_at` on pairing, none of which existed.)*
 
 - **32 tests** across four test files (gate, pairing, policy, store).
 
 - **No required dependencies** — pure stdlib.
 
 [0.2.0]: https://github.com/Masterplanner25/nodus-approvals/releases/tag/v0.2.0
-[0.1.0]: https://github.com/Masterplanner25/nodus-approvals/releases/tag/v0.1.0
+[0.1.0]: https://pypi.org/project/nodus-approvals/0.1.0/
