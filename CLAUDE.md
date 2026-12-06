@@ -70,11 +70,11 @@ That `.venv`'s editable install was made at 0.1.0, so `pip show nodus-approvals`
 ## Version: one place
 
 `pyproject.toml` (`version =`). There is no `__version__` in the package. The README's
-**Status** line and `llms.txt` repeat it in prose; both say 0.2.0 today.
+**Status** line and `llms.txt` repeat it in prose; both say 0.3.0 today.
 
 ## Release
 
-Published on PyPI (0.1.0, 0.2.0). 0.2.0 went: feature PR, then a `release/0.2.0` PR
+Published on PyPI (0.1.0, 0.2.0, 0.3.0). 0.2.0 went: feature PR, then a `release/0.2.0` PR
 (#3), upload, then tag `v0.2.0` and its GitHub release. There is no `v0.1.0` tag;
 `CHANGELOG.md` links 0.1.0 to its PyPI page.
 
@@ -89,7 +89,8 @@ Published on PyPI (0.1.0, 0.2.0). 0.2.0 went: feature PR, then a `release/0.2.0`
 6. `pip install nodus-approvals==X.Y.Z` in a fresh venv to confirm. PyPI's JSON API and
    simple index lag for minutes after an upload; that is not a failed upload.
 
-**SemVer:** 0.2.0 was a minor for an added factory.
+**SemVer:** 0.2.0 was a minor for an added factory; 0.3.0 a minor because `approve()` /
+`deny()` calls that used to succeed now raise (#6, #7).
 
 ## Repo mechanics
 
