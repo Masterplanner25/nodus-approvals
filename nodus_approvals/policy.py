@@ -27,8 +27,11 @@ class ApprovalRule:
     action_pattern: fnmatch pattern matched against the action string.
                     Examples: ``"exec.*"``, ``"admin.*"``, ``"*"``.
     mode:           One of the ``ApprovalMode`` constants.
-    approver_ids:   When mode is REQUIRE, these identities may approve.
-                    Empty = any approver accepted.
+    approver_ids:   For a REQUIRE or PAIRING rule, the identities that may
+                    decide its requests: ``ApprovalGate.approve()`` and
+                    ``deny()`` raise ``ApproverNotAllowed`` for anyone else.
+                    Empty = any approver accepted. Through 0.2.0 it was
+                    never checked (#6).
     """
 
     action_pattern: str

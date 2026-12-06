@@ -7,8 +7,30 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+**A call that worked can now raise:** `approve()` / `deny()` by an approver that the
+request's rule doesn't list in `approver_ids` raises `ApproverNotAllowed` (#6). It
+used to record the decision. This tightens what gets approved and loosens nothing.
+Under the README's Compatibility rules, the next release is a minor (0.3.0).
+
+### Fixed
+
+- **#6: `ApprovalRule.approver_ids` was never enforced.** `approve()` and `deny()`
+  accepted any `approver_id` and resolved the request, so a rule written to restrict
+  who may approve didn't: any caller, the requester included, could decide any
+  pending request. Now:
+  - **The check.** Both go through one path that checks the approver against the
+    matched rule's `approver_ids` and raises `ApproverNotAllowed` (a
+    `PermissionError`, exported) for anyone else. The request stays pending. An
+    empty list still accepts anyone.
+  - **Fixed at creation.** `check()` records the list on the request, in `metadata`
+    under `"nodus_approvals.approver_ids"`, so a policy edited before the decision
+    doesn't change who may decide.
+  - **Older requests.** A request without that record (saved by 0.2.0, or by a store
+    that drops `metadata`) is checked against the current policy.
+
 ### Added
 
+- **`ApproverNotAllowed`**, exported from `nodus_approvals` (#6).
 - **`py.typed`.** The package already had type hints, but without this marker mypy
   and other type checkers ignored them in an installed copy.
 - **PyPI metadata.** Adds classifiers (Python 3.11–3.13, `Topic :: Security`,

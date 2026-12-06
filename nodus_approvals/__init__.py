@@ -26,7 +26,7 @@ Pairing:
     PairingEntry     — one pending/approved pairing
     PairingStore     — issue / validate / approve code lifecycle
 """
-from .gate import ApprovalGate
+from .gate import ApprovalGate, ApproverNotAllowed
 from .pairing import PairingEntry, PairingStore, generate_code
 from .policy import (
     ApprovalMode,
@@ -53,6 +53,7 @@ __all__ = [
     "InMemoryApprovalStore",
     # Gate
     "ApprovalGate",
+    "ApproverNotAllowed",
     # Pairing
     "generate_code",
     "PairingEntry",
