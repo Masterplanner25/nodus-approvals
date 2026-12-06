@@ -93,9 +93,19 @@ print(policy.resolve("payments.refund").mode)   # require
 matches it falls back to `REQUIRE` — an unrecognised action asks a human rather
 than proceeding.
 
-`approver_ids` is recorded on the rule but **not enforced**: `ApprovalGate.approve()`
-accepts any `approver_id`. Check it yourself before calling `approve()` if it
-matters.
+**`approver_ids` restricts who may decide.** When a `REQUIRE` or `PAIRING` rule
+lists `approver_ids`, `ApprovalGate.approve()` and `deny()` raise
+`ApproverNotAllowed` (a `PermissionError`) for anyone else, the requester
+included, and the request stays pending. An empty list accepts any approver.
+- **Fixed at creation.** The list is recorded on the request when `check()`
+  creates it (in `metadata`, under `"nodus_approvals.approver_ids"`), so
+  editing the policy afterwards doesn't change who may decide a pending
+  request.
+- **Older requests.** For a request created without that record, by 0.2.0 or
+  by a store that drops `metadata`, the current policy's rule applies.
+
+Through 0.2.0 `approver_ids` was never checked, and any caller could decide any
+request (#6).
 
 Factories: `ApprovalPolicy.allow_all()`, `ApprovalPolicy.deny_all()`,
 `ApprovalPolicy.require_for(*patterns)` (require for the patterns, auto-approve the
@@ -163,9 +173,10 @@ gate.approve(request_id, approver_id="approver-1", reason="looks good")  # -> Ap
 print(gate.poll(request_id).reason)   # looks good  (poll returns None while pending)
 ```
 
-`approve()` and `deny()` record a result for whatever `request_id` they are given:
-they do not check that the request exists or is still pending, and a later call
-replaces an earlier decision.
+`approve()` and `deny()` check the approver against the rule's `approver_ids`
+(see above). They do not yet check that the request exists or is still pending:
+for an unknown `request_id` they record a result anyway, and a later call
+replaces an earlier decision (#7).
 
 ---
 
