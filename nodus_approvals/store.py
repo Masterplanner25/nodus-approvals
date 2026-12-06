@@ -5,6 +5,7 @@ import threading
 from datetime import datetime, timezone
 from typing import Protocol, runtime_checkable
 
+from .errors import ApprovalNotPending
 from .request import ApprovalRequest, ApprovalResult
 
 
@@ -14,7 +15,12 @@ class ApprovalStore(Protocol):
 
     def save(self, request: ApprovalRequest) -> None: ...
     def get(self, request_id: str) -> ApprovalRequest | None: ...
-    def resolve(self, request_id: str, result: ApprovalResult) -> None: ...
+    def resolve(self, request_id: str, result: ApprovalResult) -> None:
+        """Record the decision. ``ApprovalGate`` calls it only for a request
+        that exists and has no result; a store shared between processes
+        should also refuse an already-resolved id itself, so two concurrent
+        deciders cannot both succeed (``InMemoryApprovalStore`` does)."""
+        ...
     def get_result(self, request_id: str) -> ApprovalResult | None: ...
     def pending(self) -> list[ApprovalRequest]: ...
     def expire_old(self) -> int: ...
@@ -40,7 +46,15 @@ class InMemoryApprovalStore:
             return self._requests.get(request_id)
 
     def resolve(self, request_id: str, result: ApprovalResult) -> None:
+        """Record *result*. Raises ``ApprovalNotPending`` (a ``ValueError``)
+        if *request_id* already has one: the check and the write happen under
+        one lock, so of two concurrent decisions exactly one lands (#7)."""
         with self._lock:
+            earlier = self._results.get(request_id)
+            if earlier is not None:
+                raise ApprovalNotPending(
+                    request_id, f"already {'approved' if earlier.approved else 'denied'}"
+                )
             self._results[request_id] = result
 
     def get_result(self, request_id: str) -> ApprovalResult | None:

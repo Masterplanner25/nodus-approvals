@@ -173,10 +173,20 @@ gate.approve(request_id, approver_id="approver-1", reason="looks good")  # -> Ap
 print(gate.poll(request_id).reason)   # looks good  (poll returns None while pending)
 ```
 
-`approve()` and `deny()` check the approver against the rule's `approver_ids`
-(see above). They do not yet check that the request exists or is still pending:
-for an unknown `request_id` they record a result anyway, and a later call
-replaces an earlier decision (#7).
+`approve()` and `deny()` decide only a request that exists and is still
+pending, and **a decision is final**. Each raises, and records nothing:
+
+| Raised | When | Is a |
+|---|---|---|
+| `UnknownApprovalRequest` | no request with that id | `KeyError` |
+| `ApprovalNotPending` | the request was already approved or denied, or has expired | `ValueError` |
+| `ApproverNotAllowed` | the approver isn't in the rule's `approver_ids` (see above) | `PermissionError` |
+
+A denied request can't later be approved, or the reverse.
+`InMemoryApprovalStore.resolve()` also refuses a second result under its lock,
+so when two deciders race, exactly one decision lands and the other gets
+`ApprovalNotPending`. Through 0.2.0 a result was written for any id, even one
+never created, and a later call replaced an earlier decision (#7).
 
 ---
 
@@ -232,6 +242,13 @@ claudecodenodus does both, with a durable file-backed store.
 `requester_id`, `context`, `created_at`, `expires_at=None`, `metadata={}`) and
 `ApprovalResult` (`request_id`, `approved`, `approver_id=None`, `timestamp`,
 `reason`).
+
+The gate calls `resolve()` only for a request that exists and has no result,
+but checking then writing is two steps. A store shared between processes or
+threads should therefore also refuse an already-resolved id in `resolve()`
+itself, atomically, by raising `ApprovalNotPending` as `InMemoryApprovalStore`
+does. A store that overwrites still works, but two concurrent decisions can then
+both succeed.
 
 **What callers rely on:**
 - **Rules:** first match wins.

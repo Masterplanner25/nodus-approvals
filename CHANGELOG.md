@@ -7,10 +7,17 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-**A call that worked can now raise:** `approve()` / `deny()` by an approver that the
-request's rule doesn't list in `approver_ids` raises `ApproverNotAllowed` (#6). It
-used to record the decision. This tightens what gets approved and loosens nothing.
-Under the README's Compatibility rules, the next release is a minor (0.3.0).
+**Calls that worked can now raise.** Each used to record the decision:
+- `approve()` / `deny()` by an approver the request's rule doesn't list in
+  `approver_ids` raises `ApproverNotAllowed` (#6);
+- `approve()` / `deny()` for an unknown id raises `UnknownApprovalRequest`;
+- for an already-decided or expired request, they raise `ApprovalNotPending`
+  (#7);
+- `InMemoryApprovalStore.resolve()` for an already-resolved id raises
+  `ApprovalNotPending` (#7).
+
+All of these tighten what gets approved and loosen nothing. Under the README's
+Compatibility rules, the next release is a minor (0.3.0).
 
 ### Fixed
 
@@ -28,9 +35,23 @@ Under the README's Compatibility rules, the next release is a minor (0.3.0).
   - **Older requests.** A request without that record (saved by 0.2.0, or by a store
     that drops `metadata`) is checked against the current policy.
 
+- **#7: `approve()` / `deny()` decided requests that didn't exist, or overwrote a
+  decision.** They wrote a result for any id, so a never-created id got an approved
+  result that `poll()` returned, and a later call replaced an earlier decision: a
+  denied request could be approved. Now the gate's shared decision path refuses:
+  - an unknown id (`UnknownApprovalRequest`, a `KeyError`);
+  - an already-decided or expired request (`ApprovalNotPending`, a `ValueError`).
+
+  Nothing is recorded, and a decision is final. Checking then writing is two steps,
+  so `InMemoryApprovalStore.resolve()` also refuses a second result under its lock:
+  of two racing decisions exactly one lands. The store protocol's `resolve()`
+  docstring asks shared stores to do the same.
+
 ### Added
 
-- **`ApproverNotAllowed`**, exported from `nodus_approvals` (#6).
+- **`ApproverNotAllowed`** (#6), **`UnknownApprovalRequest`** and
+  **`ApprovalNotPending`** (#7), exported from `nodus_approvals`, and defined in
+  the new `nodus_approvals.errors` so the gate and the stores raise the same ones.
 - **`py.typed`.** The package already had type hints, but without this marker mypy
   and other type checkers ignored them in an installed copy.
 - **PyPI metadata.** Adds classifiers (Python 3.11–3.13, `Topic :: Security`,
