@@ -7,6 +7,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+---
+
+## [0.3.0] — 2026-12-06
+
 **Calls that worked can now raise.** Each used to record the decision:
 - `approve()` / `deny()` by an approver the request's rule doesn't list in
   `approver_ids` raises `ApproverNotAllowed` (#6);
@@ -17,7 +21,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `ApprovalNotPending` (#7).
 
 All of these tighten what gets approved and loosen nothing. Under the README's
-Compatibility rules, the next release is a minor (0.3.0).
+Compatibility rules, that makes this a minor release.
 
 ### Fixed
 
@@ -165,5 +169,6 @@ Initial release.
 
 - **No required dependencies** — pure stdlib.
 
+[0.3.0]: https://github.com/Masterplanner25/nodus-approvals/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Masterplanner25/nodus-approvals/releases/tag/v0.2.0
 [0.1.0]: https://pypi.org/project/nodus-approvals/0.1.0/
