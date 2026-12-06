@@ -34,7 +34,9 @@ pip install nodus-approvals
 ## Quick start
 
 ```python
-from nodus_approvals import ApprovalGate, ApprovalPolicy, ApprovalRule, ApprovalMode
+from nodus_approvals import (
+    ApprovalGate, ApprovalMode, ApprovalPolicy, ApprovalRule, InMemoryApprovalStore,
+)
 
 policy = ApprovalPolicy(rules=[
     ApprovalRule(action_pattern="admin.*", mode=ApprovalMode.REQUIRE),
@@ -42,16 +44,23 @@ policy = ApprovalPolicy(rules=[
     ApprovalRule(action_pattern="*",       mode=ApprovalMode.DENY),
 ])
 
-gate = ApprovalGate(policy=policy)
+gate = ApprovalGate(policy=policy, store=InMemoryApprovalStore())
 
 result = gate.check("read.memory", requester_id="u1")
-# result.approved == True  (matched AUTO rule)
+print(result.approved, result.reason)   # True policy:auto
 
 result = gate.check("admin.delete", requester_id="u1")
-# result.approved == False, result.pending == True  (REQUIRE — needs human)
+print(result)                            # None — REQUIRE: a human must decide
 
-gate.approve(result.request_id, approver_id="admin-1")
+request_id = gate.last_request_id        # the pending request just created
+print(gate.poll(request_id))             # None — still pending
+gate.approve(request_id, approver_id="admin-1")
+print(gate.poll(request_id).approved)    # True
 ```
+
+`check()` returns an `ApprovalResult` only for `AUTO` and `DENY`. For `REQUIRE`
+and `PAIRING` it saves a pending `ApprovalRequest` and returns `None`; the new
+request's id is `gate.last_request_id` (or find it in `store.pending()`).
 
 ---
 
@@ -59,10 +68,10 @@ gate.approve(result.request_id, approver_id="admin-1")
 
 | Mode | Behaviour |
 |---|---|
-| `AUTO` | Immediately approved; no human required |
-| `DENY` | Immediately denied |
-| `REQUIRE` | Creates a pending `ApprovalRequest`; blocks until approved or denied |
-| `PAIRING` | Requires a valid pairing code exchange before approval |
+| `AUTO` | `check()` returns an approved `ApprovalResult` (`reason="policy:auto"`) |
+| `DENY` | `check()` returns a denied `ApprovalResult` (`reason="policy:deny"`) |
+| `REQUIRE` | `check()` saves a pending `ApprovalRequest` and returns `None`; it does not block. Resolve it with `approve()` / `deny()` |
+| `PAIRING` | Handled exactly like `REQUIRE` by `ApprovalGate`. The gate does not consult a `PairingStore`; pairing codes are a separate API (below) |
 
 ---
 
@@ -77,11 +86,20 @@ policy = ApprovalPolicy(rules=[
     ApprovalRule("reports.*",   ApprovalMode.AUTO),
     ApprovalRule("*",           ApprovalMode.DENY),
 ])
+print(policy.resolve("payments.refund").mode)   # require
 ```
 
 `policy.resolve(action)` returns the matching `ApprovalRule`. When no pattern
 matches it falls back to `REQUIRE` — an unrecognised action asks a human rather
 than proceeding.
+
+`approver_ids` is recorded on the rule but **not enforced**: `ApprovalGate.approve()`
+accepts any `approver_id`. Check it yourself before calling `approve()` if it
+matters.
+
+Factories: `ApprovalPolicy.allow_all()`, `ApprovalPolicy.deny_all()`,
+`ApprovalPolicy.require_for(*patterns)` (require for the patterns, auto-approve the
+rest), and `require_for_effects` below.
 
 ### Gating on effects rather than names
 
@@ -132,17 +150,22 @@ a gate will stop or asserting in a test that a newly registered tool is covered.
 ## ApprovalGate
 
 ```python
-gate = ApprovalGate(policy=policy, store=my_store)  # store defaults to InMemory
+store = InMemoryApprovalStore()
+gate = ApprovalGate(policy=ApprovalPolicy.require_for("exec.*"), store=store)  # store is required
 
-result = gate.check("some.action", requester_id="u1", context={"key": "val"})
-# result.approved  — True/False
-# result.pending   — True if REQUIRE mode and awaiting human decision
-# result.request_id — present when pending
+result = gate.check("exec.bash", requester_id="agent-1", context={"cmd": "ls"})
+# None — pending. AUTO/DENY return an ApprovalResult with
+# request_id ("auto" / "deny"), approved, approver_id (None), timestamp, reason.
 
-gate.approve(request_id, approver_id="approver-1", reason="looks good")
-gate.deny(request_id,    approver_id="approver-1", reason="not authorised")
-gate.poll(request_id)    # ApprovalResult | None — check current decision
+request_id = gate.last_request_id
+gate.approve(request_id, approver_id="approver-1", reason="looks good")  # -> ApprovalResult
+# gate.deny(request_id, approver_id="approver-1", reason="not authorised")
+print(gate.poll(request_id).reason)   # looks good  (poll returns None while pending)
 ```
+
+`approve()` and `deny()` record a result for whatever `request_id` they are given:
+they do not check that the request exists or is still pending, and a later call
+replaces an earlier decision.
 
 ---
 
@@ -151,14 +174,18 @@ gate.poll(request_id)    # ApprovalResult | None — check current decision
 ```python
 from nodus_approvals import PairingStore, generate_code
 
-store = PairingStore(code_length=6, ttl_seconds=300)
-code = store.issue(peer_id="peer-abc")        # e.g. "847291"
-entry = store.validate(code)                   # PairingEntry | None
-store.approve(code, approver_id="admin-1")    # mark as approved
+pairing = PairingStore()
+code = pairing.issue("peer-abc", ttl_seconds=300)  # e.g. "847291"; replaces any earlier code for the peer
+entry = pairing.validate(code)                     # PairingEntry | None
+pairing.approve(code)                              # True if the code was found and unexpired
+print(pairing.is_approved("peer-abc"))             # True
+pairing.expire_old()                               # drops expired entries, returns the count
 ```
 
-`generate_code(length=6)` produces a cryptographically random numeric code.
-Expired entries are automatically excluded from `validate`.
+`generate_code(length=6)` produces a cryptographically random numeric code
+(`issue()` always uses 6 digits). Expired entries are excluded from `validate`,
+`approve` and `is_approved`. A `PairingEntry` has `code`, `peer_id`, `created_at`,
+`expires_at` and `approved`.
 
 ---
 
@@ -168,12 +195,17 @@ Expired entries are automatically excluded from `validate`.
 from nodus_approvals import InMemoryApprovalStore, ApprovalRequest
 
 store = InMemoryApprovalStore()
-req = ApprovalRequest(action="admin.delete", requester_id="u1")
+req = ApprovalRequest.create(action="admin.delete", requester_id="u1")
 store.save(req)
-store.get(req.id)
-store.list_pending()
-store.list_by_requester("u1")
+store.get(req.id)                    # the ApprovalRequest
+store.pending()                      # unresolved, unexpired requests
+store.get_result(req.id)             # ApprovalResult | None
+store.expire_old()                   # drops expired unresolved requests, returns the count
 ```
+
+`ApprovalRequest.create(action, requester_id, context=None, *, expires_at=None,
+metadata=None)` fills in `id` and `created_at`. The `ApprovalStore` protocol is
+`save`, `get`, `resolve`, `get_result`, `pending` and `expire_old`.
 
 ---
 
