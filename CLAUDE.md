@@ -16,9 +16,10 @@ imports nothing from nodus-lang.
 Who uses it: `claudecodenodus` (`C:\dev\claudecodenodus`, `requirements.txt` pins
 `nodus-approvals>=0.2.0`) imports `ApprovalGate`, `ApprovalPolicy` and
 `nodus_approvals.request.ApprovalRequest` / `ApprovalResult`. It asked for
-`require_for_effects` (issue #1) and replaced its own `src/policy.py` with it.
-`nodus-agent`'s `AgentExecutor` takes an `approvals=` argument typed as an
-`ApprovalGate` but never calls it.
+`require_for_effects` (issue #1) and replaced its own `src/policy.py` with it. Its
+`src/approval_store.py` implements the `ApprovalStore` protocol. `nodus-agent`'s
+`AgentExecutor` used to take an `approvals=` argument and never call it; nodus-agent
+0.2.0 removed it (its #2), so nothing there uses this package.
 
 ## Running and testing
 
@@ -27,8 +28,21 @@ cd C:\dev\nodus-approvals
 & "C:/dev/Coding Language/.venv/Scripts/python.exe" -m pytest -q
 ```
 
-The language repo's `.venv` has this package installed editable. **There is no CI in
-this repo**: a local run is the only check before merge. Ruff is not configured here and
+The language repo's `.venv` has this package installed editable.
+
+**CI** (`.github/workflows/ci.yml`, since 2026-12-06) has two jobs:
+- **`test`**, the required status check on `main` (branches up to date, applied to
+  admins). It runs pytest on Python 3.11, 3.12 and 3.13, the versions the classifiers
+  list; a new classifier needs a matching version in the job. It builds the wheel and
+  sdist and runs `twine check`. From `/tmp`, it installs the wheel and checks that it
+  ships `py.typed` and `LICENSE`, and that a `REQUIRE` action is held until
+  `approve()`. If the job is renamed, the protection rule has to change with it.
+- **`dependents`**, not required. It clones claudecodenodus, installs its
+  `requirements.txt` and then this checkout over it, and runs its approval-related
+  tests (`test_approval_api`, `test_runtime`, `test_exactly_once`, `test_cross_process`,
+  `test_memory`; about 40 s, offline).
+
+Ruff is not configured here and
 `ruff check .` reports unused imports (`pairing.py`, `tests/test_gate.py`).
 
 That `.venv`'s editable install was made at 0.1.0, so `pip show nodus-approvals` reports

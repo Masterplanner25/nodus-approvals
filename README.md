@@ -209,6 +209,43 @@ metadata=None)` fills in `id` and `created_at`. The `ApprovalStore` protocol is
 
 ---
 
+## Compatibility
+
+Code depends on this package in two ways: callers of the gate and the
+policies, and stores that implement the `ApprovalStore` protocol.
+claudecodenodus does both, with a durable file-backed store.
+
+**The store protocol** the gate calls: `save(request)`, `get(request_id)`,
+`resolve(request_id, result)`, `get_result(request_id)`, `pending()` and
+`expire_old()`, over the dataclasses `ApprovalRequest` (`id`, `action`,
+`requester_id`, `context`, `created_at`, `expires_at=None`, `metadata={}`) and
+`ApprovalResult` (`request_id`, `approved`, `approver_id=None`, `timestamp`,
+`reason`).
+
+**What callers rely on:**
+- **Rules:** first match wins.
+- **No match:** `resolve()` falls back to `REQUIRE`, never to `AUTO`.
+- **`check()`'s return:** an `ApprovalResult` for `AUTO` and `DENY`, and `None`
+  for `REQUIRE` and `PAIRING`.
+- **`require_for_effects()`** refuses inputs that would gate nothing.
+
+**What counts as breaking:**
+
+| Change | Effect on existing code | Kind |
+|---|---|---|
+| The gate calls a new store method, or a request/result field is added without a default | Every custom store, or construction, breaks | Breaking |
+| A field or method removed or renamed | Callers and stores break | Breaking |
+| `check()` returns something different for a mode | Callers that test for `None` mis-route | Breaking |
+| **Enforcement loosened**: an action, approver or request refused before is now accepted (fallback, `DENY`, approver checks) | Not a compatibility question but a security one | Needs a security note |
+| New policy factory, optional argument, or dataclass field with a default at the end | None | Compatible |
+
+Before 1.0, a compatible change takes a patch release and a breaking change a
+minor release (0.x → 0.x+1). A breaking change's CHANGELOG entry opens by saying
+what breaks, and one that changes what gets approved also says so. CI's
+`dependents` job runs claudecodenodus's approval tests against every change.
+
+---
+
 ## Design
 
 - **No required dependencies.** Pure stdlib (`fnmatch`, `secrets`, `threading`,
