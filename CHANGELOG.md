@@ -7,6 +7,20 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`py.typed`.** The package already had type hints, but without this marker mypy
+  and other type checkers ignored them in an installed copy.
+- **PyPI metadata.** Adds classifiers (Python 3.11–3.13, `Topic :: Security`,
+  `Typing :: Typed`), keywords, and Changelog and Issues links. `license` is now the
+  SPDX expression `"MIT"` rather than the deprecated `{ text = ... }` table.
+- **README: "Compatibility".** Lists the store protocol, what callers rely on, and
+  which changes break existing code or loosen what gets approved.
+
+### Changed
+
+- **`SECURITY.md`: 0.2.x is the supported version.** It still listed only 0.1.x.
+
 ---
 
 ## [0.2.0] — 2026-09-23
